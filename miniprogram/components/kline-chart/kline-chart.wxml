@@ -1,0 +1,5 @@
+<canvas
+  canvas-id="lifeKline"
+  class="kline-canvas"
+  bindtap="onCanvasTap"
+/>

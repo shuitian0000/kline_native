@@ -1,0 +1,417 @@
+.container {
+  width: 100vw;
+  height: 100vh;
+  background: #fff;
+  position: relative;
+}
+
+.canvas {
+  width: 100%;
+  height: 100%;
+  background: #fff;
+  display: block;
+  /* Canvas 2D 同层渲染模式下设置 z-index */
+  position: relative;
+  z-index: 1;
+}
+
+/* 控制栏 - 使用 cover-view，确保在 canvas 上层 */
+.control-bar {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 20rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+  padding: 8rpx 16rpx;
+  background: rgba(102, 126, 234, 0.9);
+  backdrop-filter: blur(6px);
+  border-radius: 32rpx;
+  border: 1rpx solid rgba(255, 255, 255, 0.25);
+  box-shadow: 0 4rpx 16rpx rgba(102, 126, 234, 0.3);
+  z-index: 9999;
+}
+
+.btn-row {
+  display: flex;
+  gap: 6rpx;
+  align-items: center;
+}
+
+.btn-item {
+  padding: 6rpx 14rpx;
+  background: rgba(255, 255, 255, 0.95);
+  color: #667eea;
+  font-size: 22rpx;
+  font-weight: bold;
+  border-radius: 20rpx;
+  text-align: center;
+  box-shadow: 0 2rpx 6rpx rgba(0, 0, 0, 0.06);
+}
+
+.close-btn {
+  background: rgba(255, 255, 255, 0.95);
+  color: #ef4444;
+}
+
+/* ==================== 详情弹窗样式 ==================== */
+
+/* 弹窗遮罩层 */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10000;
+}
+
+/* 弹窗内容容器 - 响应式适配 */
+.modal-content {
+  width: 75%;
+  max-width: 520rpx;
+  max-height: 85vh;
+  background: #ffffff;
+  border-radius: 16rpx;
+  overflow: hidden;
+  box-shadow: 0 8rpx 32rpx rgba(0, 0, 0, 0.2);
+  display: flex;
+  flex-direction: column;
+}
+
+/* 小屏幕适配 */
+@media screen and (max-width: 375px) {
+  .modal-content {
+    width: 82%;
+    max-width: 420rpx;
+    max-height: 88vh;
+  }
+  
+  .modal-body {
+    padding: 10rpx 12rpx;
+    height: calc(88vh - 60rpx);
+    max-height: calc(88vh - 60rpx);
+  }
+  
+  .modal-header {
+    padding: 4rpx 10rpx;
+    min-height: 32rpx;
+  }
+  
+  .age-badge {
+    font-size: 12rpx;
+    padding: 2rpx 6rpx;
+  }
+  
+  .year-text {
+    font-size: 10rpx;
+  }
+  
+  .close-icon {
+    font-size: 14rpx;
+    padding: 2rpx;
+  }
+  
+  .score-section {
+    padding: 4rpx 8rpx;
+    margin-bottom: 6rpx;
+  }
+  
+  .score-value {
+    font-size: 18rpx;
+  }
+  
+  .score-label {
+    font-size: 10rpx;
+  }
+  
+  .section-title {
+    font-size: 16rpx;
+    margin-bottom: 8rpx;
+  }
+  
+  .info-label, .row-label, .row-value {
+    font-size: 14rpx;
+  }
+  
+  .info-value {
+    font-size: 16rpx;
+  }
+  
+  .advice-label {
+    font-size: 14rpx;
+  }
+  
+  .advice-text {
+    font-size: 12rpx;
+  }
+}
+
+/* 大屏幕适配 */
+@media screen and (min-width: 768px) {
+  .modal-content {
+    width: 60%;
+    max-width: 600rpx;
+    max-height: 80vh;
+  }
+  
+  .modal-body {
+    height: calc(80vh - 70rpx);
+    max-height: calc(80vh - 70rpx);
+    padding: 16rpx 20rpx;
+  }
+  
+  .modal-header {
+    padding: 10rpx 16rpx;
+    min-height: 44rpx;
+  }
+  
+  .age-badge {
+    font-size: 16rpx;
+    padding: 3rpx 10rpx;
+  }
+  
+  .year-text {
+    font-size: 14rpx;
+  }
+  
+  .close-icon {
+    font-size: 18rpx;
+    padding: 3rpx;
+  }
+  
+  .score-section {
+    padding: 8rpx 14rpx;
+    margin-bottom: 10rpx;
+  }
+  
+  .score-value {
+    font-size: 26rpx;
+  }
+  
+  .score-label {
+    font-size: 14rpx;
+  }
+}
+
+/* 弹窗头部 - 适配不同屏幕 */
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6rpx 12rpx;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border-bottom: 1rpx solid rgba(255, 255, 255, 0.1);
+  min-height: 36rpx;
+}
+
+.modal-title {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+}
+
+.age-badge {
+  background: rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+  font-size: 14rpx;
+  font-weight: bold;
+  padding: 2rpx 8rpx;
+  border-radius: 12rpx;
+}
+
+.year-text {
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 12rpx;
+}
+
+.close-icon {
+  color: #ffffff;
+  font-size: 16rpx;
+  padding: 2rpx;
+  opacity: 0.9;
+}
+
+/* 弹窗内容区 - 可滚动 scroll-view */
+.modal-body {
+  flex: 1;
+  height: calc(85vh - 70rpx);
+  max-height: calc(85vh - 70rpx);
+  padding: 12rpx 14rpx;
+  background: #f8f9fa;
+  box-sizing: border-box;
+}
+
+/* 运势评分区 - 横向排列 */
+.score-section {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  padding: 6rpx 12rpx;
+  margin-bottom: 8rpx;
+  background: #ffffff;
+  border-radius: 6rpx;
+  box-shadow: 0 1rpx 4rpx rgba(0, 0, 0, 0.04);
+}
+
+.score-content {
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 8rpx;
+}
+
+.score-value {
+  font-size: 22rpx;
+  font-weight: bold;
+  color: #667eea;
+  line-height: 1;
+}
+
+.score-label {
+  font-size: 12rpx;
+  color: #8b9dc3;
+}
+
+/* 信息区块 - 更紧凑 */
+.info-section {
+  margin-bottom: 8rpx;
+  background: #ffffff;
+  border-radius: 8rpx;
+  padding: 10rpx;
+  box-shadow: 0 1rpx 4rpx rgba(0, 0, 0, 0.04);
+}
+
+.section-title {
+  display: flex;
+  align-items: center;
+  gap: 4rpx;
+  font-size: 16rpx;
+  font-weight: bold;
+  color: #333333;
+  margin-bottom: 8rpx;
+  padding-bottom: 4rpx;
+  border-bottom: 1rpx solid #f0f0f0;
+}
+
+.section-icon {
+  font-size: 18rpx;
+}
+
+/* 信息网格（八字特征） */
+.info-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8rpx;
+}
+
+.info-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2rpx;
+}
+
+.info-label {
+  font-size: 14rpx;
+  color: #8b9dc3;
+}
+
+.info-value {
+  font-size: 16rpx;
+  color: #333333;
+  font-weight: 500;
+}
+
+/* 信息列表（用神喜忌、大运提示等） - 更紧凑 */
+.info-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+}
+
+.info-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4rpx 0;
+  border-bottom: 1rpx solid #f5f5f5;
+}
+
+.info-row:last-child {
+  border-bottom: none;
+}
+
+.info-row.use .row-value {
+  color: #22c55e;
+}
+
+.info-row.avoid .row-value {
+  color: #ef4444;
+}
+
+.row-label {
+  font-size: 14rpx;
+  color: #666666;
+}
+
+.row-value {
+  font-size: 14rpx;
+  color: #333333;
+  font-weight: 500;
+}
+
+.row-value.highlight {
+  color: #667eea;
+  font-weight: bold;
+}
+
+/* 分析建议 - 更紧凑 */
+.advice-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+}
+
+.advice-item {
+  padding: 8rpx;
+  border-radius: 4rpx;
+  background: #f8f9fa;
+}
+
+.advice-item.positive {
+  background: rgba(34, 197, 94, 0.08);
+  border-left: 2rpx solid #22c55e;
+}
+
+.advice-item.negative {
+  background: rgba(239, 68, 68, 0.08);
+  border-left: 2rpx solid #ef4444;
+}
+
+.advice-label {
+  font-size: 14rpx;
+  font-weight: bold;
+  color: #333333;
+  margin-bottom: 2rpx;
+}
+
+.advice-item.positive .advice-label {
+  color: #22c55e;
+}
+
+.advice-item.negative .advice-label {
+  color: #ef4444;
+}
+
+.advice-text {
+  font-size: 12rpx;
+  color: #666666;
+  line-height: 1.4;
+}

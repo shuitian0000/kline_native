@@ -1,0 +1,112 @@
+<view class="container">
+  <view class="header">
+    <view class="back-btn" bindtap="goBack">
+      <text class="back-icon">‹</text>
+      <text class="back-text">返回</text>
+    </view>
+    <text class="header-title">详细信息</text>
+  </view>
+
+  <view class="content">
+    <view class="age-banner">
+      <text class="age-value">{{explanationData.age}}岁</text>
+      <text class="year-value">{{explanationData.year}}年</text>
+      <view class="trend-badge">
+        <text class="trend-text">{{explanationData.valuePercent}}%</text>
+      </view>
+    </view>
+
+    <view class="section" wx:if="{{explanationData.dayPillar}}">
+      <view class="section-header">
+        <text class="section-icon">📊</text>
+        <text class="section-title">八字特征</text>
+      </view>
+      <view class="section-body">
+        <view class="info-row">
+          <text class="info-label">日柱</text>
+          <text class="info-value">{{explanationData.dayPillar}}日主</text>
+        </view>
+        <view class="info-row">
+          <text class="info-label">五行强弱</text>
+          <text class="info-value">{{explanationData.wuxingStrongest}}旺 · {{explanationData.wuxingWeakest}}弱</text>
+        </view>
+        <view class="info-row" wx:if="{{explanationData.structureStability}}">
+          <text class="info-label">格局稳定性</text>
+          <text class="info-value">{{explanationData.structureStability}}%</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="section" wx:if="{{explanationData.yongshenUse}}">
+      <view class="section-header">
+        <text class="section-icon">✨</text>
+        <text class="section-title">用神喜忌</text>
+      </view>
+      <view class="section-body">
+        <view class="info-row use">
+          <text class="info-label">用神</text>
+          <text class="info-value">{{explanationData.yongshenUse}}</text>
+        </view>
+        <view class="info-row avoid">
+          <text class="info-label">忌神</text>
+          <text class="info-value">{{explanationData.yongshenAvoid}}</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="section" wx:if="{{explanationData.dayunName}}">
+      <view class="section-header">
+        <text class="section-icon">🚗</text>
+        <text class="section-title">大运提示</text>
+      </view>
+      <view class="section-body">
+        <view class="info-row">
+          <text class="info-label">当前大运</text>
+          <text class="info-value">{{explanationData.dayunName}}</text>
+        </view>
+        <view class="info-row">
+          <text class="info-label">趋势</text>
+          <text class="info-value">{{explanationData.dayunTrend}}%</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="section" wx:if="{{explanationData.evolveScore}}">
+      <view class="section-header">
+        <text class="section-icon">📈</text>
+        <text class="section-title">当年运势</text>
+      </view>
+      <view class="section-body">
+        <view class="info-row">
+          <text class="info-label">综合评分</text>
+          <text class="info-value score">{{explanationData.evolveScore}}分</text>
+        </view>
+        <view class="info-row">
+          <text class="info-label">运势状态</text>
+          <text class="info-value">{{explanationData.evolveTrend}}</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="section" wx:if="{{explanationData.positive || explanationData.negative || explanationData.advice}}">
+      <view class="section-header">
+        <text class="section-icon">💡</text>
+        <text class="section-title">分析建议</text>
+      </view>
+      <view class="section-body">
+        <view class="analysis-item positive" wx:if="{{explanationData.positive}}">
+          <text class="item-label">✓ 正向趋势</text>
+          <text class="item-content">{{explanationData.positive}}</text>
+        </view>
+        <view class="analysis-item negative" wx:if="{{explanationData.negative}}">
+          <text class="item-label">⚠ 潜在风险</text>
+          <text class="item-content">{{explanationData.negative}}</text>
+        </view>
+        <view class="analysis-item advice" wx:if="{{explanationData.advice}}">
+          <text class="item-label">→ 建议措施</text>
+          <text class="item-content">{{explanationData.advice}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+</view>

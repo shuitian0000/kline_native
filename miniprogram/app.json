@@ -1,0 +1,17 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/kline/kline",
+    "pages/fullscreen/fullscreen",
+    "pages/detail/index"
+  ],
+  "window": {
+    "navigationBarTitleText": "人生K线",
+    "navigationBarBackgroundColor": "#ffffff",
+    "navigationBarTextStyle": "black"
+  },
+  "usingComponents": {
+    "ec-canvas": "/components/ec-canvas/ec-canvas"
+  }
+}
+

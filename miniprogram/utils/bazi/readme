@@ -1,0 +1,141 @@
+正式进入 工程冻结 / 架构定型阶段。
+下面我给你的不是“建议”，而是可以直接当作项目规范执行的《最终冻结版设计规范》。
+
+结论先行
+从这一刻起：
+所有代码、ZIP、Git、页面、算法，只允许在这个规范内增量演进
+不再新增“随意文件名 / 命理直觉型模块”
+
+《utils/bazi 模块 · 最终冻结版设计规范 v1.0》
+一、模块定位（必须统一的认知）
+❗️一句话定义（以后所有文档都用这句）
+
+utils/bazi 是一个 “个人时间结构参数生成模块”，
+用于为 人生K线 / 年度趋势 / 决策参考系统 提供 结构化数值输入，
+不输出任何命理判断、吉凶断语或确定性预测。
+
+二、最终冻结目录结构（唯一合法版本）
+utils/
+└── bazi/
+    ├── index.js                # ✅【唯一对外入口】（冻结）
+    ├── bazi_core.js            # 八字排盘核心（内部）
+    ├── calendar.js             # 公历/年柱/节气基础（内部）
+    ├── ganzhi.js               # 天干地支 & 五行常量（内部）
+    ├── wuxing.js               # 五行统计（内部）
+    ├── wuxing_weight.js        # 五行权重模型（内部）
+    ├── shishen.js              # 关系结构映射（内部）
+    ├── structure_score.js      # 结构稳定度评分（内部）
+    ├── phase.js                # 大运/阶段结构（内部）
+    ├── year_effect.js          # 流年 → 年度变化量（内部）
+    └── README.md               # 模块设计说明（冻结）
+
+utils/
+└─ bazi/
+   ├─ index.js
+   ├─ calendar.js
+   ├─ tiangan-dizhi.js
+   ├─ day-pillar.js
+   ├─ wuxing.js
+   ├─ wuxing-weight.js
+   ├─ yongshen.js
+   ├─ structure-score.js
+   ├─ dayun.js
+   └─ liunian.js
+
+
+三、【明确废弃 / 禁止再出现的文件名】
+
+以下文件 不允许 再作为独立模块出现（原因在右侧）：
+
+文件名	处理方式	原因
+yongshen.js	❌ 禁止	强命理判断，已被结构评分吸收
+day-pillar.js	❌ 禁止	日柱仅作为内部属性
+wuxing-balance.js	❌ 合并	已合并为 wuxing + weight + score
+mingju.js	❌ 禁止	命理术语，不利审核
+xiongji.js	❌ 禁止	明确违规
+
+⚠️ 这些能力不是被删，而是被工程化、合规化地吸收
+
+四、唯一对外接口（冻结 API）
+utils/bazi/index.js
+/**
+ * 生成个人结构画像（一次性）
+ */
+export function calcBaZiProfile(input): {
+  structure,        // 八字结构
+  wuxing,           // 五行分布
+  phase,            // 人生阶段（大运）
+  score             // 稳定性 / 偏向性
+}
+
+/**
+ * 计算某一年的结构影响（供 K 线 & 年度报告）
+ */
+export function calcYearEffect(profile, year): {
+  year,
+  delta,            // 年度变化量（数值）
+  structureImpact   // 结构变化说明（标签级）
+}
+
+
+📌 页面层 / K线层 / report 层
+
+❌ 不允许直接 import 任何 bazi 内部文件
+
+五、核心设计思想（你以后都按这个来）
+1️⃣ 所有“命理概念” → 结构参数化
+传统说法	工程表达
+用神	五行权重偏向
+喜忌	稳定区间
+吉凶	波动幅度
+官财	关系结构标签
+2️⃣ 所有输出必须满足：
+
+✅ 数值（number）
+
+✅ 枚举（tag）
+
+❌ 断语（如：吉、凶、必成）
+
+3️⃣ 为 K 线服务的三大核心量（冻结）
+score = {
+  base,            // 基准值（50）
+  stability,       // 稳定度（0–100）
+  volatility,      // 波动倾向
+}
+
+
+K 线 = base + 年度 delta + 社会周期修正
+
+六、为什么这是「终极结构」
+你现在这个结构同时满足：
+
+✅ 微信审核长期安全
+
+✅ 可完全端侧运行
+
+✅ 可无痛接后端高精度算法
+
+✅ 可加 AI / LLM 解释层
+
+✅ 不被“命理标签”锁死
+
+✅ 可持续 3–5 年迭代
+
+这是“产品级结构”，不是 demo。
+
+七、你接下来最正确的动作（建议顺序）
+
+我直接帮你规划好路线：
+
+✅ Step 1（强烈建议）
+
+👉 下一步：utils/society/ 按同样“冻结规范”来
+
+✅ Step 2
+
+👉 然后是：utils/kline/（数值 → 图形）
+
+✅ Step 3
+
+👉 最后才是：pages/（页面只是消费结果）

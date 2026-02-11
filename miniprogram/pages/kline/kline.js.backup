@@ -1,0 +1,1354 @@
+import { buildBaziProfile } from '../../utils/bazi/index'
+import { generateLifeKline } from '../../utils/kline/index'
+import { calcSocietyFactor } from '../../utils/society/index'
+
+// 新增导入,for evolve
+import { evolvePoint, generateEvolutionExplanation } from '../../utils/evolve/index'
+// 新增导入,for payment
+import { ensureAccess } from '../../utils/payment/index'
+// 新增导入,for report
+import { generateAnnualReport } from '../../utils/report/index'
+// 新增导入,for decision
+import { generateDecisions } from '../../utils/decision/index'
+// 新增导入,for explain
+import { generateExplanation } from '../../utils/explain/index'
+
+
+Page({
+  data: {
+    kline: [],
+    currentAge: 30,
+    selectedPoint: null,
+    // 坐标轴相关
+    axisConfig: {
+      left: 60,    // 左边距，用于Y轴标签
+      right: 20,   // 右边距
+      top: 30,     // 顶部边距，用于标题
+      bottom: 120, // 底部边距，用于X轴标签（增加以确保完整显示）
+      yMin: 0,     // Y轴最小值
+      yMax: 1,     // Y轴最大值
+      xMin: 10,    // X轴最小年龄
+      xMax: 80     // X轴最大年龄
+    },
+    // 当前显示范围（初始为完整范围，确保全图可见）
+    currentXMin: 10,     // 当前显示的X轴最小值（完整范围）
+    currentXMax: 80,     // 当前显示的X轴最大值（完整范围）
+    currentYMin: 0,      // 当前显示的Y轴最小值（完整范围）
+    currentYMax: 1,      // 当前显示的Y轴最大值（完整范围）
+    // 视图偏移
+    viewOffsetX: 0,      // 视图X轴偏移量（像素）
+    viewOffsetY: 0,      // 视图Y轴偏移量（像素）
+    // 解释弹窗相关
+    showExplanation: false,
+    explanationData: null,
+    // 年龄提示相关
+    showAgeTooltip: false,
+    ageTooltipData: null,
+    ageDataValue: '0.0', // 当前年龄数据的显示值
+    // 报告相关
+    reportSummary: null,
+    fullReport: null,
+    // 缩放和拖动相关
+    scale: 1.0,           // 缩放比例
+    startX: 0,           // 触摸开始X坐标
+    startY: 0,           // 触摸开始Y坐标
+    isTouching: false,   // 是否正在触摸
+    isScaling: false,    // 是否正在缩放
+    lastDistance: 0      // 上次双指距离
+  },
+
+  //for report
+  generateReport() {
+  const report = generateAnnualReport(this.data.kline, this.data.user)
+  wx.setStorageSync('annualReport', report)
+  wx.showToast({ title: '年度报告生成成功', icon: 'success' })
+  this.setData({ report })
+},
+  //for decision
+  generateDecisionTool() {
+  const decisions = generateDecisions(this.data.kline, this.data.user)
+  wx.setStorageSync('decisionTool', decisions)
+  wx.showToast({ title: '决策工具生成成功', icon: 'success' })
+  this.setData({ decisions })
+},
+
+
+
+  onLoad(query) {
+    console.log('K-line page loaded with query:', query)
+
+    // 解析主页面传递的参数
+    let params = {}
+    if (query.params) {
+      try {
+        params = JSON.parse(decodeURIComponent(query.params))
+        console.log('Parsed params:', params)
+      } catch (e) {
+        console.error('参数解析失败:', e)
+      }
+    }
+    
+    // 从出生日期计算年份
+    const year = params.birthDate ? new Date(params.birthDate).getFullYear() : new Date().getFullYear()
+    console.log('Birth year:', year)
+
+    let profile
+    try {
+      profile = buildBaziProfile({ year })
+      console.log('BaZi profile:', profile)
+    } catch (e) {
+      console.error('Error building BaZi profile:', e)
+    }
+
+    const cacheKey = `kline_${year}`
+
+   // 尝试从本地缓存读取
+    let cached = wx.getStorageSync(cacheKey)
+    console.log('Cached data:', cached ? cached.length : 'No cached data')
+    
+    if (cached && cached.length > 0) {
+      const config = this.data.axisConfig
+      console.log('Using cached data')
+      
+      // 获取当前年龄的数据点来初始化显示值
+      const currentAgeData = cached.find(d => d.age === this.data.currentAge)
+      const initialAgeValue = currentAgeData ? (currentAgeData.close * 100).toFixed(1) : '0.0'
+      
+      this.setData({
+        kline: cached,
+        user: params,
+        currentXMin: config.xMin,  // 10岁
+        currentXMax: config.xMax,  // 80岁
+        currentYMin: config.yMin,  // 0
+        currentYMax: config.yMax,  // 1
+        viewOffsetX: 0,
+        viewOffsetY: 0,
+        ageDataValue: initialAgeValue // 设置正确的初始值
+      })
+      setTimeout(() => {
+        this.draw()
+      }, 200)  // 增加延迟以确保Canvas尺寸正确获取
+      return
+    }
+
+    // 如果没有缓存，生成
+    try {
+      console.log('Generating new K-line data...')
+
+      // 检查 profile 是否有效
+      if (!profile) {
+        console.error('Profile is undefined, using fallback data')
+        throw new Error('BaZi profile generation failed')
+      }
+
+      let kline = generateLifeKline(profile, {
+        birthYear: year,
+        startAge: 10,
+        endAge: 80
+      })
+      
+      console.log('Generated K-line data:', kline.length, 'points')
+      console.log('First data point:', kline[0])
+
+      // 为每个点生成解释文本
+      kline = kline.map(point => {
+        try {
+          const society = calcSocietyFactor(point.year)
+          let text = ''
+          let risk = ''
+          let advice = ''
+
+          // 简单逻辑示例
+          if (point.close > 0.7) {
+            text = '结构偏稳定，适合长期规划'
+            risk = '高期望年份，注意计划过紧'
+            advice = '保持健康生活与持续投入'
+          } else if (point.close < 0.3) {
+            text = '结构波动较大，需灵活应对'
+            risk = '高波动年份，注意财务风险'
+            advice = '减少长期承诺，保守投资'
+          } else {
+            text = '结构均衡，稳中求变'
+            risk = '普通年份，注意保持节奏'
+            advice = '持续规划，但灵活调整'
+          }
+
+        // 新增进化模块,for evolve
+        const evolveResult = evolvePoint(point, { birthYear: profile.birthYear }, { societyScore: society })
+        const evolveExplanation = generateEvolutionExplanation(evolveResult)
+
+          return {
+            ...point,
+            explanation: { text, risk, advice },
+            evolve: evolveResult,
+            evolveExplanation
+          }
+        } catch (error) {
+          console.error('Error processing point:', point, error)
+          // 返回原始点，即使没有解释
+          return {
+            ...point,
+            explanation: { text: '数据加载中...', risk: '', advice: '' }
+          }
+        }
+      })
+      
+      console.log('K-line data processed successfully')
+      
+    } catch (error) {
+      console.error('Error generating K-line data:', error)
+      // 创建一个简单的测试数据
+      kline = this.generateTestKline(year)
+    }
+
+
+    // 设置内存数据和初始数轴范围（确保显示完整范围）
+    const config = this.data.axisConfig
+    
+    // 获取当前年龄的数据点来初始化显示值
+    const currentAgeData = kline.find(d => d.age === this.data.currentAge)
+    const initialAgeValue = currentAgeData ? (currentAgeData.close * 100).toFixed(1) : '0.0'
+    
+    this.setData({
+      kline,
+      user: params,
+      currentXMin: config.xMin,  // 10岁
+      currentXMax: config.xMax,  // 80岁
+      currentYMin: config.yMin,  // 0
+      currentYMax: config.yMax,  // 1
+      viewOffsetX: 0,
+      viewOffsetY: 0,
+      ageDataValue: initialAgeValue // 设置正确的初始值
+    })
+
+    console.log('Initial view range set to:', {
+      xMin: config.xMin,
+      xMax: config.xMax,
+      yMin: config.yMin,
+      yMax: config.yMax
+    })
+
+    // 生成报告概要
+    this.generateReportSummary()
+
+    // 写入本地缓存
+    wx.setStorageSync(cacheKey, kline)
+
+    // 延迟绘制，确保页面完全渲染
+    setTimeout(() => {
+      console.log('Drawing K-line chart with data:', kline.length, 'points')
+      this.draw()
+    }, 200)  // 增加延迟以确保Canvas尺寸正确获取
+  },
+
+  onReady() {
+    // 页面首次渲染完成，绘制初始图表
+    if (this.data.kline && this.data.kline.length > 0) {
+      this.draw()
+    }
+  },
+
+  draw() {
+    console.log('=== draw() function called ===')
+    console.log('Data length:', this.data.kline ? this.data.kline.length : 0)
+    console.log('Axis config:', this.data.axisConfig)
+    
+    // 首先检查Canvas是否可用
+    try {
+      const ctx = wx.createCanvasContext('klineCanvas', this)
+      const data = this.data.kline
+      const config = this.data.axisConfig
+      
+      console.log('Canvas context created successfully')
+
+      // 获取Canvas实际尺寸（处理rpx到px的转换）
+      const query = wx.createSelectorQuery().in(this)
+      query.select('#klineCanvas').boundingClientRect()
+      query.exec(res => {
+        if (res && res[0]) {
+          const canvasWidth = res[0].width
+          const canvasHeight = res[0].height
+
+          console.log('Canvas actual size:', {
+            width: canvasWidth,
+            height: canvasHeight
+          })
+          
+          console.log('About to call drawFullKline...')
+
+          this.drawFullKline(ctx, data, config, canvasWidth, canvasHeight)
+        } else {
+          // 降级处理：使用默认尺寸
+          const canvasWidth = 360
+          const canvasHeight = 650
+
+          console.log('Using fallback canvas size:', {
+            width: canvasWidth,
+            height: canvasHeight
+          })
+
+          this.drawFullKline(ctx, data, config, canvasWidth, canvasHeight)
+        }
+      })
+
+    } catch (error) {
+      console.error('Error in draw function:', error)
+      wx.showToast({
+        title: '绘制失败，请重试',
+        icon: 'none'
+      })
+    }
+  },
+
+  // 绘制坐标轴
+  drawAxes(ctx, left, top, width, height) {
+    // 使用动态数轴范围
+    const xMin = this.data.currentXMin
+    const xMax = this.data.currentXMax
+    const yMin = this.data.currentYMin
+    const yMax = this.data.currentYMax
+
+    // 设置坐标轴样式
+    ctx.setStrokeStyle('#333333')
+    ctx.setFillStyle('#333333')
+    ctx.setFontSize(11)
+
+    // 绘制X轴（加粗显示）
+    ctx.beginPath()
+    ctx.moveTo(left, top + height)
+    ctx.lineTo(left + width, top + height)
+    ctx.setLineWidth(2)
+    ctx.stroke()
+    ctx.setLineWidth(1)
+
+    // 绘制Y轴（加粗显示）
+    ctx.beginPath()
+    ctx.moveTo(left, top)
+    ctx.lineTo(left, top + height)
+    ctx.setLineWidth(2)
+    ctx.stroke()
+    ctx.setLineWidth(1)
+
+    // 绘制Y轴刻度和标签（动态范围）
+    const ySteps = 5
+    for (let i = 0; i <= ySteps; i++) {
+      const value = yMin + (yMax - yMin) * (i / ySteps)
+      const y = top + height - (i / ySteps) * height
+
+      // 刻度线
+      ctx.beginPath()
+      ctx.moveTo(left - 6, y)
+      ctx.lineTo(left, y)
+      ctx.stroke()
+
+      // 标签（右对齐，确保不超出左边界）
+      const label = (value * 100).toFixed(0) + '%'
+      ctx.setTextAlign('right')
+      ctx.fillText(label, left - 10, y + 4)
+    }
+
+    // 绘制X轴刻度和标签（动态范围，确保显示）
+    const xRange = xMax - xMin
+    if (xRange <= 0) return
+
+    const xStep = Math.max(5, Math.floor(xRange / 8))
+
+    // 对齐刻度到整数年龄
+    const startAge = Math.ceil(xMin / xStep) * xStep
+    let labelCount = 0
+    for (let age = startAge; age <= xMax; age += xStep) {
+      const x = left + ((age - xMin) / xRange) * width
+
+      // 确保刻度在可见范围内
+      if (x >= left && x <= left + width) {
+        // 刻度线
+        ctx.beginPath()
+        ctx.moveTo(x, top + height)
+        ctx.lineTo(x, top + height + 6)
+        ctx.stroke()
+
+        // 标签（居中对齐，确保不超出边界）
+        ctx.setTextAlign('center')
+        if (labelCount % 2 === 0) {
+          ctx.fillText(age + '岁', x, top + height + 20)
+        }
+        labelCount++
+      }
+    }
+
+    // Y轴标题
+    ctx.save()
+    ctx.translate(12, top + height / 2)
+    ctx.rotate(-Math.PI / 2)
+    ctx.setFontSize(12)
+    ctx.setTextAlign('center')
+    ctx.fillText('人生趋势值', 0, 0)
+    ctx.restore()
+
+    // X轴标题（居中显示，确保不超出底部）
+    ctx.setFontSize(12)
+    ctx.setTextAlign('center')
+    ctx.fillText('年龄', left + width / 2, top + height + 45)
+  },
+
+  // onCanvasTap(e) {
+  //   const x = e.detail.x    
+  //   const barWidth = 4
+  //   const spacing = 2
+  //   const index = Math.floor((x - 10) / 5)
+  //   if (index >= 0 && index < this.data.kline.length) {
+  //     const point = this.data.kline[index]
+  //     this.setData({ selectedPoint: point })
+  //   }
+  // },
+// 精确点击检测
+onCanvasTap(e) {
+  const touchX = e.detail.x
+  const touchY = e.detail.y
+  const config = this.data.axisConfig
+
+  // 获取Canvas实际尺寸
+  const query = wx.createSelectorQuery().in(this)
+  query.select('#klineCanvas').boundingClientRect()
+  query.exec(res => {
+    if (!res || !res[0]) return
+
+    const canvasWidth = res[0].width
+    const canvasHeight = res[0].height
+    const chartLeft = config.left
+    const chartTop = config.top
+    const chartWidth = canvasWidth - config.left - config.right
+    const chartHeight = canvasHeight - config.top - config.bottom
+
+    // 检查点击是否在图表区域内
+    if (touchX < chartLeft || touchX > chartLeft + chartWidth ||
+        touchY < chartTop || touchY > chartTop + chartHeight) {
+      return
+    }
+
+    // 使用当前数轴范围计算点击的年龄
+    const xRange = this.data.currentXMax - this.data.currentXMin
+    const yRange = this.data.currentYMax - this.data.currentYMin
+
+    // 计算点击的年龄和数值
+    const clickedAge = this.data.currentXMin + ((touchX - chartLeft) / chartWidth) * xRange
+    const clickedValue = this.data.currentYMax - ((touchY - chartTop) / chartHeight) * yRange
+
+    // 查找最接近的K线数据点
+    const data = this.data.kline
+    const visibleData = data.filter(d => d.age >= this.data.currentXMin && d.age <= this.data.currentXMax)
+
+    if (visibleData.length === 0) return
+
+    // 找到最接近点击位置的点
+    let closestPoint = null
+    let minDistance = Infinity
+
+    visibleData.forEach(point => {
+      // 计算点击位置与数据点的距离
+      const pointX = chartLeft + ((point.age - this.data.currentXMin) / xRange) * chartWidth
+      const pointY = chartTop + chartHeight - ((point.close - this.data.currentYMin) / yRange) * chartHeight
+
+      const distance = Math.sqrt(Math.pow(touchX - pointX, 2) + Math.pow(touchY - pointY, 2))
+
+      if (distance < minDistance) {
+        minDistance = distance
+        closestPoint = point
+      }
+    })
+
+    // 如果找到足够近的点（容差范围内）
+    const maxDistance = 20 // 最大点击距离
+    if (closestPoint && minDistance <= maxDistance) {
+      // 检查是否付费访问 evolve 详情
+      const hasAccess = ensureAccess(this.data.user, 'evolveDetail')
+      if (hasAccess) {
+        this.setData({ selectedPoint: closestPoint })
+        this.showExplanation(closestPoint)
+      } else {
+        wx.showToast({ title: '需要付费访问', icon: 'none' })
+      }
+    }
+  })
+},
+
+
+  onAgeChange(e) {
+    const newAge = parseInt(e.detail.value)
+    this.setData({ currentAge: newAge })
+    
+    // 重绘图表以更新指示器
+    setTimeout(() => {
+      this.draw()
+    }, 50)
+    
+    // 自动滚动到当前年龄位置（如果不在视野内）
+    this.scrollToCurrentAge()
+    
+    // 显示当前年龄数据提示
+    this.showCurrentAgeTooltip(newAge)
+  },
+
+  // 显示解释弹窗
+  showExplanation(point) {
+    const explanation = generateExplanation(point)
+    this.setData({
+      showExplanation: true,
+      explanationData: {
+        age: point.age,
+        year: point.year,
+        value: point.close,
+        valuePercent: (point.close * 100).toFixed(1),  // 预计算百分比
+        positive: explanation.text,      // 正向解释
+        negative: explanation.risk,      // 负向风险
+        advice: explanation.advice       // 建议措施
+      }
+    })
+  },
+
+  // 关闭解释弹窗
+  hideExplanation() {
+    this.setData({
+      showExplanation: false,
+      explanationData: null
+    })
+  },
+
+  // 缩放功能
+onScale(e) {
+  const factor = parseFloat(e.currentTarget.dataset.factor)
+  const config = this.data.axisConfig
+  
+  // 计算当前显示范围
+  const currentXRange = this.data.currentXMax - this.data.currentXMin
+  const currentYRange = this.data.currentYMax - this.data.currentYMin
+  
+  // 计算新的显示范围，居中缩放
+  let newXRange = Math.max(5, Math.min(70, currentXRange * factor))
+  let newYRange = Math.max(0.1, Math.min(1, currentYRange * factor))
+  
+  // 保持中心点不变
+  const xCenter = (this.data.currentXMin + this.data.currentXMax) / 2
+  const yCenter = (this.data.currentYMin + this.data.currentYMax) / 2
+  
+  let newXMin = xCenter - newXRange / 2
+  let newXMax = xCenter + newXRange / 2
+  let newYMin = yCenter - newYRange / 2
+  let newYMax = yCenter + newYRange / 2
+  
+  // 限制在原始范围内
+  newXMin = Math.max(config.xMin, newXMin)
+  newXMax = Math.min(config.xMax, newXMax)
+  newYMin = Math.max(config.yMin, newYMin)
+  newYMax = Math.min(config.yMax, newYMax)
+  
+  // 确保范围有效
+  if (newXMax - newXMin < 5) {
+    const centerX = (newXMin + newXMax) / 2
+    newXMin = centerX - 2.5
+    newXMax = centerX + 2.5
+  }
+  
+  if (newYMax - newYMin < 0.1) {
+    const centerY = (newYMin + newYMax) / 2
+    newYMin = centerY - 0.05
+    newYMax = centerY + 0.05
+  }
+  
+  console.log(`Zoom: ${factor}x, New range: ${newXMin.toFixed(1)}-${newXMax.toFixed(1)}`)
+  
+  // 重置视图偏移
+  this.setData({
+    currentXMin: newXMin,
+    currentXMax: newXMax,
+    currentYMin: newYMin,
+    currentYMax: newYMax,
+    viewOffsetX: 0,
+    viewOffsetY: 0
+  })
+  
+  setTimeout(() => {
+    this.draw()
+  }, 50)
+},
+
+// 重置视图
+resetView() {
+  const config = this.data.axisConfig
+  console.log('Resetting view to full range')
+  this.setData({
+    currentXMin: config.xMin,  // 重置到完整范围 (10岁)
+    currentXMax: config.xMax,  // 重置到完整范围 (80岁)
+    currentYMin: config.yMin,  // 重置到完整范围 (0)
+    currentYMax: config.yMax,  // 重置到完整范围 (1)
+    viewOffsetX: 0,
+    viewOffsetY: 0
+  })
+  setTimeout(() => {
+    this.draw()
+  }, 50)
+},
+
+// 触摸开始
+onTouchStart(e) {
+  if (e.touches.length === 2) {
+    // 双指缩放
+    const distance = Math.sqrt(
+      Math.pow(e.touches[0].clientX - e.touches[1].clientX, 2) +
+      Math.pow(e.touches[0].clientY - e.touches[1].clientY, 2)
+    )
+    this.setData({
+      lastDistance: distance,
+      isScaling: true,
+      lastXMin: this.data.currentXMin,
+      lastXMax: this.data.currentXMax,
+      lastYMin: this.data.currentYMin,
+      lastYMax: this.data.currentYMax
+    })
+  } else if (e.touches.length === 1) {
+    // 单指拖动
+    this.setData({
+      startX: e.touches[0].clientX,
+      startY: e.touches[0].clientY,
+      isTouching: true,
+      isScaling: false,
+      startOffsetX: this.data.viewOffsetX,
+      startOffsetY: this.data.viewOffsetY
+    })
+  }
+},
+
+// 触摸移动
+onTouchMove(e) {
+  if (e.touches.length === 2 && this.data.isScaling) {
+    // 双指缩放 - 居中缩放
+    const distance = Math.sqrt(
+      Math.pow(e.touches[0].clientX - e.touches[1].clientX, 2) +
+      Math.pow(e.touches[0].clientY - e.touches[1].clientY, 2)
+    )
+    
+    const scale = distance / this.data.lastDistance
+    const config = this.data.axisConfig
+    
+    // 计算新的显示范围，居中缩放
+    const lastXRange = this.data.lastXMax - this.data.lastXMin
+    const lastYRange = this.data.lastYMax - this.data.lastYMin
+    
+    let newXRange = Math.max(5, Math.min(70, lastXRange / scale))
+    let newYRange = Math.max(0.1, Math.min(1, lastYRange / scale))
+    
+    // 保持中心点不变
+    const xCenter = (this.data.lastXMin + this.data.lastXMax) / 2
+    const yCenter = (this.data.lastYMin + this.data.lastYMax) / 2
+    
+    let newXMin = xCenter - newXRange / 2
+    let newXMax = xCenter + newXRange / 2
+    let newYMin = yCenter - newYRange / 2
+    let newYMax = yCenter + newYRange / 2
+    
+    // 限制在原始范围内
+    newXMin = Math.max(config.xMin, newXMin)
+    newXMax = Math.min(config.xMax, newXMax)
+    newYMin = Math.max(config.yMin, newYMin)
+    newYMax = Math.min(config.yMax, newYMax)
+    
+    // 确保范围有效
+    if (newXMax - newXMin < 5) {
+      const centerX = (newXMin + newXMax) / 2
+      newXMin = centerX - 2.5
+      newXMax = centerX + 2.5
+    }
+    
+    if (newYMax - newYMin < 0.1) {
+      const centerY = (newYMin + newYMax) / 2
+      newYMin = centerY - 0.05
+      newYMax = centerY + 0.05
+    }
+    
+    // 重置视图偏移
+    this.setData({
+      currentXMin: newXMin,
+      currentXMax: newXMax,
+      currentYMin: newYMin,
+      currentYMax: newYMax,
+      viewOffsetX: 0,
+      viewOffsetY: 0
+    })
+    
+    this.draw()
+  } else if (this.data.isTouching && e.touches.length === 1) {
+    // 单指拖动 - 移动视图
+    const deltaX = e.touches[0].clientX - this.data.startX
+    const deltaY = e.touches[0].clientY - this.data.startY
+    
+    // 限制拖动范围
+    const maxDrag = 50
+    const newOffsetX = Math.max(-maxDrag, Math.min(maxDrag, this.data.startOffsetX + deltaX))
+    const newOffsetY = Math.max(-maxDrag, Math.min(maxDrag, this.data.startOffsetY + deltaY))
+    
+    this.setData({
+      viewOffsetX: newOffsetX,
+      viewOffsetY: newOffsetY
+    })
+    
+    this.draw()
+  }
+},
+
+// 触摸结束
+onTouchEnd() {
+  this.setData({
+    isTouching: false,
+    isScaling: false
+  })
+},
+
+// 生成报告概要
+  generateReportSummary() {
+    if (!this.data.kline || this.data.kline.length === 0) return
+    
+    const report = generateAnnualReport(this.data.kline, this.data.user)
+    const summary = report.summary
+    
+    const summaryText = `高成长期: ${summary.highGrowthYears.join(', ')}岁\n低成长期: ${summary.lowGrowthYears.join(', ')}岁\n建议: ${summary.advice}`
+    
+    this.setData({
+      reportSummary: summaryText,
+      fullReport: report
+    })
+  },
+
+  // 显示完整报告
+  showFullReport() {
+    if (!this.data.fullReport) {
+      wx.showToast({ title: '报告生成中...', icon: 'loading' })
+      return
+    }
+    
+    // 显示详细报告弹窗
+    const report = this.data.fullReport
+    let content = this.data.reportSummary + '\n\n'
+    
+    // 添加部分年度详情
+    content += '部分年度详情:\n'
+    report.yearlyReport.slice(0, 5).forEach(item => {
+      content += `${item.year}年: ${item.originalExplanation.text}\n`
+    })
+    
+    wx.showModal({
+      title: '人生分析报告',
+      content: content,
+      showCancel: false,
+      confirmText: '知道了'
+    })
+  },
+
+  // 下载PDF报告
+  downloadReport() {
+    if (!this.data.fullReport) {
+      wx.showToast({ title: '请先生成报告', icon: 'none' })
+      return
+    }
+    
+    wx.showLoading({ title: '生成报告中...' })
+    
+    // 生成报告文本内容
+    const report = this.data.fullReport
+    let reportContent = this.generateReportText(report)
+    
+    // 保存为文本文件（微信小程序暂不支持直接生成PDF）
+    const fileName = `人生分析报告_${new Date().getTime()}.txt`
+    const filePath = `${wx.env.USER_DATA_PATH}/${fileName}`
+    
+    wx.getFileSystemManager().writeFile({
+      filePath: filePath,
+      data: reportContent,
+      encoding: 'utf8',
+      success: () => {
+        wx.hideLoading()
+        wx.showModal({
+          title: '报告生成成功',
+          content: `报告已保存为文本文件，可在文件管理中查看`,
+          showCancel: false,
+          confirmText: '查看文件',
+          success: () => {
+            // 尝试打开文件
+            wx.openDocument({
+              filePath: filePath,
+              fileType: 'txt',
+              success: () => {
+                console.log('打开文件成功')
+              },
+              fail: () => {
+                wx.showToast({ title: '无法打开文件', icon: 'none' })
+              }
+            })
+          }
+        })
+      },
+      fail: () => {
+        wx.hideLoading()
+        wx.showToast({ title: '报告生成失败', icon: 'none' })
+      }
+    })
+  },
+
+  // 生成报告文本内容
+  generateReportText(report) {
+    let content = '=' .repeat(50) + '\n'
+    content += '                    人生分析报告\n'
+    content += '=' .repeat(50) + '\n\n'
+    
+    content += `生成时间: ${new Date().toLocaleString()}\n`
+    content += `用户信息: ${report.user.name || '未知'} (出生年份: ${report.user.birthYear || '未知'})\n\n`
+    
+    content += '-' .repeat(30) + '\n'
+    content += '                    总体分析\n'
+    content += '-' .repeat(30) + '\n\n'
+    
+    content += `高成长期年份: ${report.summary.highGrowthYears.join(', ')}岁\n`
+    content += `低成长期年份: ${report.summary.lowGrowthYears.join(', ')}岁\n`
+    content += `总体建议: ${report.summary.advice}\n\n`
+    
+    content += '-' .repeat(30) + '\n'
+    content += '                    年度详情\n'
+    content += '-' .repeat(30) + '\n\n'
+    
+    report.yearlyReport.forEach(item => {
+      content += `${item.year}年:\n`
+      content += `  正向趋势: ${item.originalExplanation.text}\n`
+      content += `  潜在风险: ${item.originalExplanation.risk}\n`
+      content += `  建议措施: ${item.originalExplanation.advice}\n`
+      content += `  社会环境: ${item.societyTrend}\n`
+      content += '\n'
+    })
+    
+    content += '=' .repeat(50) + '\n'
+    content += '                    报告结束\n'
+    content += '=' .repeat(50) + '\n'
+    content += '注: 本报告仅供参考，祝你稳步成长，健康幸福\n'
+    
+    return content
+  },
+
+  openFullscreen() {
+    // 将kline数据和用户信息传递给全屏页面
+    const klineData = encodeURIComponent(JSON.stringify(this.data.kline))
+    const userData = encodeURIComponent(JSON.stringify(this.data.user))
+    wx.navigateTo({
+      url: `/pages/fullscreen/fullscreen?klineData=${klineData}&user=${userData}`
+    })
+  },
+
+  // 完整的K线绘制方法
+  drawFullKline(ctx, data, config, canvasWidth, canvasHeight) {
+    console.log('Starting full K-line drawing...')
+
+    // 计算图表绘制区域
+    const chartLeft = config.left
+    const chartTop = config.top
+    const chartWidth = canvasWidth - config.left - config.right
+    const chartHeight = canvasHeight - config.top - config.bottom
+
+    console.log('Chart area calculated:', {
+      chartLeft,
+      chartTop,
+      chartWidth,
+      chartHeight,
+      canvasWidth,
+      canvasHeight
+    })
+
+    // 如果图表区域无效，返回
+    if (chartWidth <= 0 || chartHeight <= 0) {
+      console.error('Invalid chart area:', { chartLeft, chartTop, chartWidth, chartHeight })
+      return
+    }
+
+    // 清空画布 - 使用白色背景
+    ctx.clearRect(0, 0, canvasWidth, canvasHeight)
+    ctx.setFillStyle('#ffffff')
+    ctx.fillRect(0, 0, canvasWidth, canvasHeight)
+
+    // 如果没有数据，只绘制空坐标轴
+    if (!data || data.length === 0) {
+      console.log('No data to draw')
+      this.drawAxes(ctx, chartLeft, chartTop, chartWidth, chartHeight)
+      ctx.draw()
+      return
+    }
+
+    // 计算当前显示的年龄范围
+    const xRange = this.data.currentXMax - this.data.currentXMin
+    const yRange = this.data.currentYMax - this.data.currentYMin
+
+    // 如果范围无效，使用默认范围
+    if (xRange <= 0 || yRange <= 0) {
+      console.error('Invalid range, using defaults:', {
+        xMin: this.data.currentXMin,
+        xMax: this.data.currentXMax,
+        yMin: this.data.currentYMin,
+        yMax: this.data.currentYMax
+      })
+      // 使用默认范围
+      const defaultXRange = config.xMax - config.xMin
+      const defaultYRange = config.yMax - config.yMin
+      this.setData({
+        currentXMin: config.xMin,
+        currentXMax: config.xMax,
+        currentYMin: config.yMin,
+        currentYMax: config.yMax
+      })
+      this.drawAxes(ctx, chartLeft, chartTop, chartWidth, chartHeight)
+      ctx.draw()
+      return
+    }
+
+    // 绘制K线（使用动态数轴范围）
+    const visibleData = data.filter(d => d.age >= this.data.currentXMin && d.age <= this.data.currentXMax)
+
+    console.log('Visible data:', visibleData.length, 'points')
+
+    if (visibleData.length === 0) {
+      console.log('No visible data in current range')
+      // 即使没有数据也要绘制坐标轴
+      this.drawAxes(ctx, chartLeft, chartTop, chartWidth, chartHeight)
+      ctx.draw()
+      return
+    }
+
+    // 计算K线宽度和间距
+    const maxBarWidth = 8
+    const minBarWidth = 2
+    const spacing = 1
+    const availableWidth = chartWidth - (spacing * (visibleData.length - 1))
+    const baseBarWidth = Math.min(maxBarWidth, Math.max(minBarWidth, Math.floor(availableWidth / visibleData.length)))
+    const barWidth = baseBarWidth
+
+    console.log('Drawing K-line:', {
+      visibleData: visibleData.length,
+      barWidth,
+      spacing,
+      availableWidth,
+      xRange,
+      yRange
+    })
+
+    // 先绘制K线
+    visibleData.forEach((d, i) => {
+      try {
+        // 计算X坐标（基于当前显示的年龄范围）
+        const x = chartLeft + ((d.age - this.data.currentXMin) / xRange) * chartWidth
+
+        // 跳过屏幕外的K线
+        if (x < chartLeft - barWidth || x > chartLeft + chartWidth + barWidth) {
+          return
+        }
+
+        // 计算Y坐标（基于当前显示的数值范围）
+        const openY = chartTop + chartHeight - ((d.open - this.data.currentYMin) / yRange) * chartHeight
+        const closeY = chartTop + chartHeight - ((d.close - this.data.currentYMin) / yRange) * chartHeight
+        const highY = chartTop + chartHeight - ((d.high - this.data.currentYMin) / yRange) * chartHeight
+        const lowY = chartTop + chartHeight - ((d.low - this.data.currentYMin) / yRange) * chartHeight
+
+        // 颜色判断：上涨为红，下跌为绿
+        const color = d.close >= d.open ? '#ff4d4f' : '#4caf50'
+        ctx.setStrokeStyle(color)
+        ctx.setFillStyle(color)
+
+        // 绘制高低线
+        ctx.beginPath()
+        ctx.moveTo(x, highY)
+        ctx.lineTo(x, lowY)
+        ctx.stroke()
+
+        // 绘制矩形蜡烛实体
+        const rectY = Math.min(openY, closeY)
+        const rectHeight = Math.abs(openY - closeY) || 1
+        ctx.fillRect(x - barWidth / 2, rectY, barWidth, rectHeight)
+
+      } catch (error) {
+        console.error('Error drawing K-line point:', error, 'data:', d)
+      }
+    })
+
+    // 绘制坐标轴（在最上层）
+    this.drawAxes(ctx, chartLeft, chartTop, chartWidth, chartHeight)
+
+    // 绘制当前年龄指示器（在坐标轴之上，但在最顶层）
+    this.drawCurrentAgeIndicator(ctx, chartLeft, chartTop, chartWidth, chartHeight)
+
+    // 执行绘制
+    ctx.draw()
+    console.log('Full K-line drawing completed - ctx.draw() called')
+  },
+
+  // 调试方法
+  debugChart() {
+    const query = wx.createSelectorQuery().in(this)
+    query.select('#klineCanvas').boundingClientRect()
+    query.exec(res => {
+      const canvasWidth = res && res[0] ? res[0].width : 360
+      const canvasHeight = res && res[0] ? res[0].height : 750
+
+      console.log('=== Chart Debug Info ===')
+      console.log('Canvas size:', {
+        width: canvasWidth,
+        height: canvasHeight
+      })
+      console.log('K-line data:', this.data.kline ? this.data.kline.length : 'No data')
+      console.log('Current range:', {
+        xMin: this.data.currentXMin,
+        xMax: this.data.currentXMax,
+        yMin: this.data.currentYMin,
+        yMax: this.data.currentYMax
+      })
+      console.log('Axis config:', this.data.axisConfig)
+      console.log('Chart area:', {
+        left: this.data.axisConfig.left,
+        top: this.data.axisConfig.top,
+        width: canvasWidth - this.data.axisConfig.left - this.data.axisConfig.right,
+        height: canvasHeight - this.data.axisConfig.top - this.data.axisConfig.bottom
+      })
+      console.log('========================')
+    })
+  },
+
+  // 绘制当前年龄指示器
+  drawCurrentAgeIndicator(ctx, chartLeft, chartTop, chartWidth, chartHeight) {
+    const currentAge = this.data.currentAge
+    const xRange = this.data.currentXMax - this.data.currentXMin
+    
+    // 检查当前年龄是否在显示范围内
+    if (currentAge < this.data.currentXMin || currentAge > this.data.currentXMax) {
+      return
+    }
+    
+    // 计算当前年龄对应的X坐标
+    const currentX = chartLeft + ((currentAge - this.data.currentXMin) / xRange) * chartWidth
+    
+    // 绘制垂直指示线（虚线）
+    ctx.setStrokeStyle('#ff6b35')
+    ctx.setLineWidth(2)
+    ctx.setLineDash([5, 5]) // 虚线样式
+    
+    ctx.beginPath()
+    ctx.moveTo(currentX, chartTop)
+    ctx.lineTo(currentX, chartTop + chartHeight)
+    ctx.stroke()
+    
+    ctx.setLineDash([]) // 重置虚线样式
+    
+    // 绘制顶部年龄标签背景
+    const labelText = `当前年龄: ${currentAge}岁`
+    ctx.setFontSize(12)
+    const textWidth = ctx.measureText(labelText).width + 16
+    const labelHeight = 24
+    const labelX = currentX - textWidth / 2
+    const labelY = chartTop - 30
+    
+    // 背景卡片
+    ctx.setFillStyle('rgba(255, 107, 53, 0.1)')
+    ctx.setStrokeStyle('#ff6b35')
+    ctx.setLineWidth(1)
+    
+    // 圆角矩形
+    this.drawRoundRect(ctx, labelX, labelY, textWidth, labelHeight, 4)
+    ctx.fill()
+    ctx.stroke()
+    
+    // 文字
+    ctx.setFillStyle('#ff6b35')
+    ctx.setTextAlign('center')
+    ctx.fillText(labelText, currentX, labelY + 16)
+    
+    // 高亮当前年龄对应的K线数据点
+    this.highlightCurrentAgeKLine(ctx, currentAge, chartLeft, chartTop, chartWidth, chartHeight)
+  },
+
+  // 高亮当前年龄K线数据点
+  highlightCurrentAgeKLine(ctx, currentAge, chartLeft, chartTop, chartWidth, chartHeight) {
+    const kline = this.data.kline
+    const xRange = this.data.currentXMax - this.data.currentXMin
+    const yRange = this.data.currentYMax - this.data.currentYMin
+    
+    // 查找当前年龄的数据点
+    const currentData = kline.find(d => d.age === currentAge)
+    if (!currentData) return
+    
+    const x = chartLeft + ((currentData.age - this.data.currentXMin) / xRange) * chartWidth
+    const closeY = chartTop + chartHeight - ((currentData.close - this.data.currentYMin) / yRange) * chartHeight
+    
+    // 绘制发光效果
+    ctx.setShadow('#ff6b35', 8, 0, 0)
+    
+    // 绘制边框高亮
+    ctx.setStrokeStyle('#ff6b35')
+    ctx.setLineWidth(3)
+    
+    // 找到当前年龄在可见数据中的索引和宽度
+    const visibleData = kline.filter(d => d.age >= this.data.currentXMin && d.age <= this.data.currentXMax)
+    const currentIndex = visibleData.findIndex(d => d.age === currentAge)
+    if (currentIndex === -1) return
+    
+    const scaleFactor = 0.8
+    const barWidth = Math.max(4, Math.floor(chartWidth / visibleData.length * scaleFactor))
+    
+    // 绘制高亮边框（稍大的矩形）
+    const openY = chartTop + chartHeight - ((currentData.open - this.data.currentYMin) / yRange) * chartHeight
+    const rectY = Math.min(openY, closeY)
+    const rectHeight = Math.abs(openY - closeY) || 1
+    
+    ctx.strokeRect(x - barWidth / 2 - 2, rectY - 2, barWidth + 4, rectHeight + 4)
+    
+    // 重置阴影
+    ctx.setShadow('transparent', 0, 0, 0)
+  },
+
+  // 绘制圆角矩形
+  drawRoundRect(ctx, x, y, width, height, radius) {
+    ctx.beginPath()
+    ctx.moveTo(x + radius, y)
+    ctx.lineTo(x + width - radius, y)
+    ctx.arc(x + width - radius, y + radius, radius, -Math.PI / 2, 0)
+    ctx.lineTo(x + width, y + height - radius)
+    ctx.arc(x + width - radius, y + height - radius, radius, 0, Math.PI / 2)
+    ctx.lineTo(x + radius, y + height)
+    ctx.arc(x + radius, y + height - radius, radius, Math.PI / 2, Math.PI)
+    ctx.lineTo(x, y + radius)
+    ctx.arc(x + radius, y + radius, radius, Math.PI, -Math.PI / 2)
+    ctx.closePath()
+  },
+
+  // 自动滚动到当前年龄位置
+  scrollToCurrentAge() {
+    const currentAge = this.data.currentAge
+    const xRange = this.data.currentXMax - this.data.currentXMin
+    
+    // 如果当前年龄不在视野内，调整显示范围
+    if (currentAge < this.data.currentXMin || currentAge > this.data.currentXMax) {
+      const config = this.data.axisConfig
+      const newRange = Math.min(30, config.xMax - config.xMin) // 显示30年范围
+      const newXMin = Math.max(config.xMin, currentAge - newRange / 2)
+      const newXMax = Math.min(config.xMax, currentAge + newRange / 2)
+      
+      this.setData({
+        currentXMin: newXMin,
+        currentXMax: newXMax
+      })
+    }
+  },
+
+  // 显示当前年龄数据提示
+  showCurrentAgeTooltip(age) {
+    const kline = this.data.kline
+    const currentData = kline.find(d => d.age === age)
+    
+    if (currentData) {
+      // 更新选中点数据，但不显示完整弹窗
+      this.setData({ 
+        selectedPoint: currentData,
+        showAgeTooltip: true,
+        ageDataValue: (currentData.close * 100).toFixed(1), // 新增计算值
+        ageTooltipData: {
+          age: currentData.age,
+          value: (currentData.close * 100).toFixed(1),
+          trend: currentData.close >= currentData.open ? '上涨' : '下跌'
+        }
+      })
+    }
+  },
+
+  // 生成测试数据作为后备
+  generateTestKline(birthYear) {
+    console.log('Generating test K-line data...')
+    const testKline = []
+    const startAge = 10
+    const endAge = 80
+    
+    for (let age = startAge; age <= endAge; age++) {
+      const year = birthYear + age
+      const baseValue = 0.5 + Math.sin(age * 0.1) * 0.3
+      const noise = (Math.random() - 0.5) * 0.2
+      const value = Math.max(0, Math.min(1, baseValue + noise))
+      
+      // 生成OHLC数据
+      const open = value
+      const close = value + (Math.random() - 0.5) * 0.1
+      const high = Math.max(open, close) * (1 + Math.random() * 0.05)
+      const low = Math.min(open, close) * (1 - Math.random() * 0.05)
+      
+      testKline.push({
+        year,
+        age,
+        open: Math.max(0, Math.min(1, open)),
+        high: Math.max(0, Math.min(1, high)),
+        low: Math.max(0, Math.min(1, low)),
+        close: Math.max(0, Math.min(1, close)),
+        explanation: {
+          text: '测试数据：人生趋势分析',
+          risk: '这是一个测试年份',
+          advice: '保持稳定发展'
+        }
+      })
+    }
+    
+    console.log('Generated test data:', testKline.length, 'points')
+    return testKline
+  }
+})
+
+
+
+// 二、具体实现思路
+
+// 在 pages/kline/kline.js 内增加 内存缓存和本地缓存
+
+// 缓存 key 规则：kline_<birthYear>
+
+// 打开页面时先检查缓存，如果存在直接使用，否则生成
+
+// 三、pages/kline/kline.js 优化示例
+// import { buildBaziProfile } from '../../utils/bazi'
+// import { generateLifeKline } from '../../utils/kline'
+// import { calcSocietyFactor } from '../../utils/society'
+
+// Page({
+//   data: {
+//     kline: [],
+//     currentAge: 30,
+//     selectedPoint: null
+//   },
+
+//   onLoad(query) {
+//     const year = Number(query.year)
+//     const cacheKey = `kline_${year}`
+
+//     // 尝试从本地缓存读取
+//     let cached = wx.getStorageSync(cacheKey)
+//     if (cached && cached.length) {
+//       this.setData({ kline: cached })
+//       this.draw()
+//       return
+//     }
+
+//     // 如果没有缓存，生成
+//     const profile = buildBaziProfile({ year })
+//     let kline = generateLifeKline(profile, {
+//       birthYear: year,
+//       startAge: 10,
+//       endAge: 80
+//     })
+
+//     // 增加解释文本
+//     kline = kline.map(point => {
+//       const society = calcSocietyFactor(point.year)
+//       let text = '', risk = '', advice = ''
+
+//       if (point.close > 0.7) {
+//         text = '结构偏稳定，适合长期规划'
+//         risk = '高期望年份，注意计划过紧'
+//         advice = '保持健康生活与持续投入'
+//       } else if (point.close < 0.3) {
+//         text = '结构波动较大，需灵活应对'
+//         risk = '高波动年份，注意财务风险'
+//         advice = '减少长期承诺，保守投资'
+//       } else {
+//         text = '结构均衡，稳中求变'
+//         risk = '普通年份，注意保持节奏'
+//         advice = '持续规划，但灵活调整'
+//       }
+
+//       return {
+//         ...point,
+//         explanation: { text, risk, advice }
+//       }
+//     })
+
+//     // 设置内存数据
+//     this.setData({ kline })
+
+//     // 写入本地缓存
+//     wx.setStorageSync(cacheKey, kline)
+
+//     // 绘制
+//     this.draw()
+//   },
+
+//   draw() {
+//     const ctx = wx.createCanvasContext('klineCanvas', this)
+//     const data = this.data.kline
+//     const canvasHeight = 400
+//     const barWidth = 4
+//     const spacing = 2
+
+//     ctx.clearRect(0, 0, 360, canvasHeight)
+
+//     data.forEach((d, i) => {
+//       const x = i * (barWidth + spacing) + 10
+//       const openY = canvasHeight - d.open * canvasHeight
+//       const closeY = canvasHeight - d.close * canvasHeight
+//       const highY = canvasHeight - d.high * canvasHeight
+//       const lowY = canvasHeight - d.low * canvasHeight
+
+//       const color = d.close >= d.open ? '#ff4d4f' : '#4caf50'
+//       ctx.setStrokeStyle(color)
+//       ctx.setFillStyle(color)
+
+//       // 高低线
+//       ctx.beginPath()
+//       ctx.moveTo(x + barWidth / 2, highY)
+//       ctx.lineTo(x + barWidth / 2, lowY)
+//       ctx.stroke()
+
+//       // 蜡烛矩形
+//       const rectY = Math.min(openY, closeY)
+//       const rectHeight = Math.abs(openY - closeY)
+//       ctx.fillRect(x, rectY, barWidth, rectHeight || 1)
+//     })
+
+//     ctx.draw()
+//   },
+
+//   onCanvasTap(e) {
+//     const x = e.detail.x
+//     const barWidth = 4
+//     const spacing = 2
+//     const index = Math.floor((x - 10) / (barWidth + spacing))
+//     if (index >= 0 && index < this.data.kline.length) {
+//       this.setData({ selectedPoint: this.data.kline[index] })
+//     }
+//   },
+
+//   onAgeChange(e) {
+//     this.setData({ currentAge: e.detail.value })
+//   },
+
+//   openFullscreen() {
+//     wx.navigateTo({
+//       url: '/pages/fullscreen/fullscreen'
+//     })
+//   }
+// })
+
+// 四、优化效果
+
+// 页面首次加载：
+
+// 如果本地缓存存在，直接使用，不重复生成 K 线
+
+// 滑块切换 / 全屏打开：
+
+// 使用缓存数据，减少计算开销
+
+// 缓存 key：
+
+// 根据出生年份唯一标识
+
+// 兼容前面优化：
+
+// 点位点击解释文本
+
+// 真 K 线蜡烛
+
+// 不影响任何 utils 冻结版

@@ -1,0 +1,287 @@
+.container {
+  padding: 20rpx;
+}
+
+.canvas {
+  width: 100%;
+  height: 750rpx;
+  border: 1px solid #e0e0e0;
+  background: #ffffff;
+  border-radius: 8rpx;
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.1);
+}
+
+/* 当前年龄信息卡片 */
+.current-age-info {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: linear-gradient(135deg, #ff6b35, #f7931e);
+  border-radius: 12rpx;
+  padding: 20rpx;
+  margin: 20rpx;
+  color: white;
+  box-shadow: 0 4rpx 12rpx rgba(255, 107, 53, 0.3);
+}
+
+.age-display {
+  display: flex;
+  align-items: baseline;
+}
+
+.age-number {
+  font-size: 48rpx;
+  font-weight: bold;
+  margin-right: 8rpx;
+}
+
+.age-unit {
+  font-size: 24rpx;
+  opacity: 0.8;
+}
+
+.age-data {
+  text-align: right;
+}
+
+.data-value {
+  font-size: 32rpx;
+  font-weight: bold;
+  display: block;
+}
+
+.data-trend {
+  font-size: 24rpx;
+  opacity: 0.9;
+}
+
+.data-placeholder {
+  font-size: 24rpx;
+  opacity: 0.8;
+  font-style: italic;
+}
+
+.trend-up {
+  color: #4caf50;
+}
+
+.trend-down {
+  color: #f44336;
+}
+
+/* 滑块容器 */
+.slider-container {
+  background: white;
+  border-radius: 12rpx;
+  padding: 20rpx;
+  margin: 20rpx;
+  box-shadow: 0 2rpx 8rpx rgba(0,0,0,0.1);
+}
+
+.slider-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16rpx;
+  color: #333;
+}
+
+.slider-header text:first-child {
+  font-size: 28rpx;
+  font-weight: 500;
+}
+
+.age-range {
+  font-size: 24rpx;
+  color: #666;
+}
+
+.slider {
+  margin-bottom: 20rpx;
+}
+
+.controls {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 20rpx;
+  flex-wrap: wrap;
+}
+
+.btn, .control-btn {
+  margin-top: 20rpx;
+  padding: 10rpx 20rpx;
+  font-size: 24rpx;
+  border-radius: 8rpx;
+}
+
+.control-btn {
+  background: #6366f1;
+  color: #fff;
+  border: none;
+  flex: 1;
+  margin: 0 5rpx;
+}
+
+.btn {
+  background: #10b981;
+  color: #fff;
+  border: none;
+  flex: 2;
+}
+
+.popup {
+  margin-top: 20rpx;
+  padding: 20rpx;
+  background: #f7f7f7;
+  border-radius: 8rpx;
+}
+
+/* 解释弹窗样式 */
+.explanation-popup {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.popup-content {
+  width: 90%;
+  max-width: 600rpx;
+  background: #fff;
+  border-radius: 16rpx;
+  overflow: hidden;
+}
+
+.popup-header {
+  padding: 30rpx;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: #fff;
+  text-align: center;
+}
+
+.popup-title {
+  font-size: 32rpx;
+  font-weight: bold;
+  display: block;
+  margin-bottom: 10rpx;
+}
+
+.popup-value {
+  font-size: 28rpx;
+  opacity: 0.9;
+}
+
+.popup-body {
+  padding: 30rpx;
+}
+
+.explanation-item {
+  margin-bottom: 30rpx;
+  padding: 20rpx;
+  border-radius: 8rpx;
+}
+
+.explanation-item.positive {
+  background: #f0f9ff;
+  border-left: 4rpx solid #0ea5e9;
+}
+
+.explanation-item.negative {
+  background: #fef2f2;
+  border-left: 4rpx solid #ef4444;
+}
+
+.explanation-item.advice {
+  background: #f0fdf4;
+  border-left: 4rpx solid #22c55e;
+}
+
+.item-label {
+  font-size: 26rpx;
+  font-weight: bold;
+  color: #333;
+  display: block;
+  margin-bottom: 10rpx;
+}
+
+.item-content {
+  font-size: 24rpx;
+  color: #666;
+  line-height: 1.5;
+}
+
+.popup-footer {
+  padding: 20rpx 30rpx;
+  background: #f8f9fa;
+  text-align: center;
+}
+
+.close-btn {
+  background: #6366f1;
+  color: #fff;
+  border: none;
+  padding: 15rpx 40rpx;
+  border-radius: 8rpx;
+  font-size: 28rpx;
+}
+
+/* 报告概要样式 */
+.report-summary {
+  margin-top: 30rpx;
+  padding: 30rpx;
+  background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
+  border-radius: 16rpx;
+  border: 1px solid #cbd5e1;
+}
+
+.report-header {
+  margin-bottom: 20rpx;
+  text-align: center;
+}
+
+.report-title {
+  font-size: 32rpx;
+  font-weight: bold;
+  color: #1e293b;
+}
+
+.report-content {
+  margin-bottom: 30rpx;
+  padding: 20rpx;
+  background: #fff;
+  border-radius: 8rpx;
+}
+
+.report-text {
+  font-size: 26rpx;
+  color: #475569;
+  line-height: 1.6;
+  white-space: pre-line;
+}
+
+.report-actions {
+  display: flex;
+  gap: 20rpx;
+}
+
+.report-btn {
+  flex: 1;
+  padding: 20rpx;
+  border-radius: 8rpx;
+  font-size: 28rpx;
+  border: 1px solid #6366f1;
+  background: #fff;
+  color: #6366f1;
+}
+
+.report-btn.primary {
+  background: #6366f1;
+  color: #fff;
+  border-color: #6366f1;
+}

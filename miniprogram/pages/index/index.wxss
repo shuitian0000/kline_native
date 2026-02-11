@@ -1,0 +1,57 @@
+.page {
+  padding: 40rpx;
+  background: #f7f8fa;
+  min-height: 100vh;
+  box-sizing: border-box;
+}
+
+.header {
+  text-align: center;
+  margin-bottom: 60rpx;
+}
+
+.title {
+  font-size: 48rpx;
+  font-weight: bold;
+  color: #111;
+}
+
+.subtitle {
+  margin-top: 12rpx;
+  font-size: 26rpx;
+  color: #666;
+}
+
+.form {
+  background: #fff;
+  border-radius: 16rpx;
+  padding: 32rpx;
+}
+
+.form-item {
+  margin-bottom: 32rpx;
+}
+
+.label {
+  display: block;
+  font-size: 26rpx;
+  color: #333;
+  margin-bottom: 12rpx;
+}
+
+.picker {
+  padding: 20rpx;
+  background: #f2f3f5;
+  border-radius: 8rpx;
+  font-size: 28rpx;
+  color: #111;
+}
+
+.radio {
+  margin-right: 40rpx;
+  font-size: 28rpx;
+}
+
+.actions {
+  margin-top: 60rpx;
+}

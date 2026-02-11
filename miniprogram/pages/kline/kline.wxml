@@ -1,0 +1,100 @@
+<view class="container">
+  <!-- 当前年龄信息卡片 -->
+  <view class="current-age-info">
+    <view class="age-display">
+      <text class="age-number">{{currentAge}}</text>
+      <text class="age-unit">岁</text>
+    </view>
+    <view class="age-data" wx:if="{{selectedPoint && selectedPoint.age === currentAge}}">
+      <text class="data-value">{{ageDataValue}}%</text>
+      <text class="data-trend {{selectedPoint.close >= selectedPoint.open ? 'trend-up' : 'trend-down'}}">
+        {{selectedPoint.close >= selectedPoint.open ? '↗' : '↘'}}
+      </text>
+    </view>
+    <view class="age-data" wx:else>
+      <text class="data-placeholder">请选择年龄</text>
+    </view>
+  </view>
+
+  <!-- 优化后的滑块 -->
+  <view class="slider-container">
+    <view class="slider-header">
+      <text>年龄选择</text>
+      <text class="age-range">10-80岁</text>
+    </view>
+    <slider 
+      min="10" 
+      max="80" 
+      value="{{currentAge}}" 
+      bindchange="onAgeChange"
+      activeColor="#ff6b35"
+      backgroundColor="#f0f0f0"
+      block-color="#ff6b35"
+      block-size="24"
+      show-value="{{false}}"
+    />
+  </view>
+
+  <canvas
+  type="2d"
+  id="klineCanvas"
+  class="canvas"
+  bindtap="onCanvasTap"
+  bindtouchstart="onTouchStart"
+  bindtouchmove="onTouchMove"
+  bindtouchend="onTouchEnd"
+  style="width: 100%; height: 750rpx;"
+></canvas>
+
+  <view class="controls">
+    <button class="control-btn" bindtap="onScale" data-factor="0.8">缩小</button>
+    <button class="control-btn" bindtap="onScale" data-factor="1.2">放大</button>
+    <button class="control-btn" bindtap="resetView">重置</button>
+    <button class="btn" bindtap="openFullscreen">全屏查看</button>
+  </view>
+
+  <!-- 报告概要显示 -->
+  <view wx:if="{{reportSummary}}" class="report-summary">
+    <view class="report-header">
+      <text class="report-title">人生分析概要</text>
+    </view>
+    <view class="report-content">
+      <text class="report-text">{{reportSummary}}</text>
+    </view>
+    <view class="report-actions">
+      <button class="report-btn" bindtap="showFullReport">查看详情</button>
+      <button class="report-btn primary" bindtap="downloadReport">下载报告</button>
+    </view>
+  </view>
+
+  <!-- 解释弹窗 -->
+  <view wx:if="{{showExplanation}}" class="explanation-popup" bindtap="hideExplanation">
+    <view class="popup-content" catchtap="">
+      <view class="popup-header">
+        <text class="popup-title">{{explanationData.age}}岁 - {{explanationData.year}}年</text>
+        <text class="popup-value">趋势值: {{explanationData.valuePercent}}%</text>
+      </view>
+      
+      <view class="popup-body">
+        <view class="explanation-item positive">
+          <text class="item-label">正向趋势:</text>
+          <text class="item-content">{{explanationData.positive}}</text>
+        </view>
+        
+        <view class="explanation-item negative">
+          <text class="item-label">潜在风险:</text>
+          <text class="item-content">{{explanationData.negative}}</text>
+        </view>
+        
+        <view class="explanation-item advice">
+          <text class="item-label">建议措施:</text>
+          <text class="item-content">{{explanationData.advice}}</text>
+        </view>
+      </view>
+      
+      <view class="popup-footer">
+        <button class="close-btn" bindtap="hideExplanation">关闭</button>
+      </view>
+    </view>
+  </view>
+</view>

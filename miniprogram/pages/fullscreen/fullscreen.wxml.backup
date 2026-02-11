@@ -1,0 +1,128 @@
+<view class="container">
+  <canvas
+    canvas-id="fullCanvas"
+    class="canvas"
+    bindtap="onCanvasTap"
+    bindtouchstart="onTouchStart"
+    bindtouchmove="onTouchMove"
+    bindtouchend="onTouchEnd"
+  />
+
+  <!-- 底部控制区域 -->
+  <cover-view
+    class="control-bar {{isDragging ? 'dragging' : ''}}"
+    style="{{isDragging ? (tempPosition >= 0 ? 'bottom: ' + tempPosition + 'rpx;' : 'top: ' + (-tempPosition) + 'rpx;') : (controlPosition === 'top' ? 'top: 20rpx;' : (controlPosition === 'middle' ? 'top: 50%;' : 'bottom: 20rpx;'))}}"
+    bindtouchstart="onControlTouchStart"
+    bindtouchmove="onControlTouchMove"
+    bindtouchend="onControlTouchEnd"
+    bindtouchcancel="onControlTouchEnd"
+  >
+    <cover-view class="btn-row">
+      <cover-view class="btn-item" data-action="scale" data-factor="0.8">-</cover-view>
+      <cover-view class="btn-item" data-action="reset">重置</cover-view>
+      <cover-view class="btn-item" data-action="scale" data-factor="1.2">+</cover-view>
+      <cover-view class="btn-item close-btn" data-action="back">关闭</cover-view>
+    </cover-view>
+  </cover-view>
+
+  <!-- 解释弹窗 - cover-view -->
+  <cover-view wx:if="{{showExplanation}}" class="explanation-popup" bindtap="hideExplanation">
+    <cover-view class="popup-content" catchtap="">
+      <!-- 头部 -->
+      <cover-view class="popup-header">
+        <cover-view class="popup-title">{{explanationData.age}}岁 - {{explanationData.year}}年</cover-view>
+        <cover-view class="popup-value">趋势值: {{explanationData.valuePercent}}%</cover-view>
+      </cover-view>
+
+      <!-- 中间可滑动区域 -->
+      <movable-area class="popup-movable-area">
+        <movable-view direction="vertical" class="popup-movable-view">
+          <!-- 八字特征 -->
+          <cover-view class="analysis-section" wx:if="{{explanationData.dayPillar}}">
+            <cover-view class="section-title">八字特征</cover-view>
+            <cover-view class="section-content">
+              <cover-view class="info-row">
+                <cover-view class="info-label">日柱:</cover-view>
+                <cover-view class="info-value">{{explanationData.dayPillar}}日主</cover-view>
+              </cover-view>
+              <cover-view class="info-row">
+                <cover-view class="info-label">五行:</cover-view>
+                <cover-view class="info-value">{{explanationData.wuxingStrongest}}旺 {{explanationData.wuxingWeakest}}弱</cover-view>
+              </cover-view>
+              <cover-view class="info-row">
+                <cover-view class="info-label">格局:</cover-view>
+                <cover-view class="info-value">稳定性 {{explanationData.structureStability}}%</cover-view>
+              </cover-view>
+            </cover-view>
+          </cover-view>
+
+          <!-- 用神喜忌 -->
+          <cover-view class="analysis-section" wx:if="{{explanationData.yongshenUse}}">
+            <cover-view class="section-title">用神喜忌</cover-view>
+            <cover-view class="section-content">
+              <cover-view class="info-row">
+                <cover-view class="info-label">用神:</cover-view>
+                <cover-view class="info-value highlight-use">{{explanationData.yongshenUse}}</cover-view>
+              </cover-view>
+              <cover-view class="info-row">
+                <cover-view class="info-label">忌神:</cover-view>
+                <cover-view class="info-value highlight-avoid">{{explanationData.yongshenAvoid}}</cover-view>
+              </cover-view>
+            </cover-view>
+          </cover-view>
+
+          <!-- 大运提示 -->
+          <cover-view class="analysis-section" wx:if="{{explanationData.dayunName}}">
+            <cover-view class="section-title">大运提示</cover-view>
+            <cover-view class="section-content">
+              <cover-view class="info-row">
+                <cover-view class="info-label">大运:</cover-view>
+                <cover-view class="info-value">{{explanationData.dayunName}}</cover-view>
+              </cover-view>
+              <cover-view class="info-row">
+                <cover-view class="info-label">趋势:</cover-view>
+                <cover-view class="info-value">{{explanationData.dayunTrend}}%</cover-view>
+              </cover-view>
+            </cover-view>
+          </cover-view>
+
+          <!-- 当年运势 -->
+          <cover-view class="analysis-section" wx:if="{{explanationData.evolveScore}}">
+            <cover-view class="section-title">当年运势</cover-view>
+            <cover-view class="section-content">
+              <cover-view class="info-row">
+                <cover-view class="info-label">评分:</cover-view>
+                <cover-view class="info-value">{{explanationData.evolveScore}}分</cover-view>
+              </cover-view>
+              <cover-view class="info-row">
+                <cover-view class="info-label">状态:</cover-view>
+                <cover-view class="info-value">{{explanationData.evolveTrend}}</cover-view>
+              </cover-view>
+            </cover-view>
+          </cover-view>
+
+          <!-- 原有解释 -->
+          <cover-view class="explanation-item positive">
+            <cover-view class="item-label">正向趋势:</cover-view>
+            <cover-view class="item-content">{{explanationData.positive}}</cover-view>
+          </cover-view>
+
+          <cover-view class="explanation-item negative">
+            <cover-view class="item-label">潜在风险:</cover-view>
+            <cover-view class="item-content">{{explanationData.negative}}</cover-view>
+          </cover-view>
+
+          <cover-view class="explanation-item advice">
+            <cover-view class="item-label">建议措施:</cover-view>
+            <cover-view class="item-content">{{explanationData.advice}}</cover-view>
+          </cover-view>
+        </movable-view>
+      </movable-area>
+
+      <!-- 底部按钮 -->
+      <cover-view class="popup-footer">
+        <cover-view class="close-btn-popup" bindtap="hideExplanation">关闭</cover-view>
+      </cover-view>
+    </cover-view>
+  </cover-view>
+</view>

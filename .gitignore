@@ -1,0 +1,53 @@
+# Logs
+*.log
+log.txt
+debugger.io-*.log
+127.0.0.1-*.log
+
+# Test files (development only)
+test-*.js
+create-simple-test.js
+debug-kline-display.js
+restore-original-*.js
+verify-simple-version.js
+canvas-test-guide.js
+temp_*.js
+fullscreen_method_fix.js
+miniprogram/utils/bazi/test-array.js
+
+# Test page files
+test-simple-canvas.wxml
+test-simple-canvas.wxss
+test-simple-canvas.json
+
+# Debug/Fix documentation (keep only README.md and AGENTS.md)
+K线*.md
+全屏页面修复说明.md
+八字计算算法改进报告.md
+当前年龄进度条功能完善报告.md
+微信小程序功能和工作流程分析报告.md
+
+# Backup files
+*_ori.js
+*_ori.json
+*_ori.wxss
+*_ori.wxss
+sitemap_ori.json
+*.tmp
+*.temp
+
+# Private config (contains local settings)
+project.private.config.json
+
+# Dependencies
+node_modules/
+package-lock.json
+
+# WeChat DevTools
+*.swp
+.DS_Store
+Thumbs.db
+
+# Large binary files (optional - if screenshots not needed)
+# *.png
+# *.PNG

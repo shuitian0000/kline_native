@@ -1,0 +1,154 @@
+<view class="container">
+  <!-- Canvas 2D 同层渲染 -->
+  <canvas
+    type="2d"
+    id="fullCanvas"
+    class="canvas"
+    bindtap="onCanvasTap"
+    bindtouchstart="onTouchStart"
+    bindtouchmove="onTouchMove"
+    bindtouchend="onTouchEnd"
+  />
+
+  <!-- 底部控制区域 - 使用 cover-view 确保在 canvas 上层 -->
+  <cover-view wx:if="{{showControlBar}}" class="control-bar" bindtap="handleControlTap">
+    <cover-view class="btn-row">
+      <cover-view class="btn-item" data-action="scale" data-factor="0.8">−</cover-view>
+      <cover-view class="btn-item" data-action="reset">重置</cover-view>
+      <cover-view class="btn-item" data-action="scale" data-factor="1.2">+</cover-view>
+      <cover-view class="btn-item close-btn" data-action="back">关闭</cover-view>
+    </cover-view>
+  </cover-view>
+
+  <!-- 详情弹窗 - 使用普通 view 实现滚动（Canvas 2D 同层渲染支持） -->
+  <view wx:if="{{showDetailModal}}" class="modal-overlay" catchtap="onModalOverlayTap">
+    <!-- 弹窗内容区 -->
+    <view class="modal-content" catchtap="onModalContentTap">
+      <!-- 弹窗头部 -->
+      <view class="modal-header">
+        <view class="modal-title">
+          <view class="age-badge">{{detailData.age}}岁</view>
+          <view class="year-text">{{detailData.year}}年</view>
+        </view>
+        <view class="close-icon" catchtap="closeDetailModal">✕</view>
+      </view>
+
+      <!-- 弹窗内容 - 可滚动 -->
+      <scroll-view class="modal-body" scroll-y enhanced show-scrollbar>
+        <!-- 运势评分 -->
+        <view class="score-section" wx:if="{{detailData.valuePercent}}">
+          <view class="score-content">
+            <view class="score-value">{{detailData.valuePercent}}%</view>
+            <view class="score-label">运势指数</view>
+          </view>
+        </view>
+
+        <!-- 八字特征 -->
+        <view class="info-section" wx:if="{{detailData.dayPillar}}">
+          <view class="section-title">
+            <view class="section-icon">📊</view>
+            <view>八字特征</view>
+          </view>
+          <view class="info-grid">
+            <view class="info-item">
+              <view class="info-label">日柱</view>
+              <view class="info-value">{{detailData.dayPillar}}</view>
+            </view>
+            <view class="info-item" wx:if="{{detailData.dayMaster}}">
+              <view class="info-label">日主</view>
+              <view class="info-value">{{detailData.dayMaster}}</view>
+            </view>
+            <view class="info-item" wx:if="{{detailData.wuxingStrongest}}">
+              <view class="info-label">五行旺</view>
+              <view class="info-value">{{detailData.wuxingStrongest}}</view>
+            </view>
+            <view class="info-item" wx:if="{{detailData.wuxingWeakest}}">
+              <view class="info-label">五行弱</view>
+              <view class="info-value">{{detailData.wuxingWeakest}}</view>
+            </view>
+            <view class="info-item" wx:if="{{detailData.structureStability}}">
+              <view class="info-label">格局稳定性</view>
+              <view class="info-value">{{detailData.structureStability}}%</view>
+            </view>
+          </view>
+        </view>
+
+        <!-- 用神喜忌 -->
+        <view class="info-section" wx:if="{{detailData.yongshenUse}}">
+          <view class="section-title">
+            <view class="section-icon">✨</view>
+            <view>用神喜忌</view>
+          </view>
+          <view class="info-list">
+            <view class="info-row use">
+              <view class="row-label">用神</view>
+              <view class="row-value">{{detailData.yongshenUse}}</view>
+            </view>
+            <view class="info-row avoid">
+              <view class="row-label">忌神</view>
+              <view class="row-value">{{detailData.yongshenAvoid}}</view>
+            </view>
+          </view>
+        </view>
+
+        <!-- 大运提示 -->
+        <view class="info-section" wx:if="{{detailData.dayunName}}">
+          <view class="section-title">
+            <view class="section-icon">🚗</view>
+            <view>大运提示</view>
+          </view>
+          <view class="info-list">
+            <view class="info-row">
+              <view class="row-label">当前大运</view>
+              <view class="row-value">{{detailData.dayunName}}</view>
+            </view>
+            <view class="info-row" wx:if="{{detailData.dayunTrend}}">
+              <view class="row-label">大运趋势</view>
+              <view class="row-value">{{detailData.dayunTrend}}%</view>
+            </view>
+          </view>
+        </view>
+
+        <!-- 当年运势 -->
+        <view class="info-section" wx:if="{{detailData.evolveScore}}">
+          <view class="section-title">
+            <view class="section-icon">📈</view>
+            <view>当年运势</view>
+          </view>
+          <view class="info-list">
+            <view class="info-row">
+              <view class="row-label">综合评分</view>
+              <view class="row-value highlight">{{detailData.evolveScore}}分</view>
+            </view>
+            <view class="info-row" wx:if="{{detailData.evolveTrend}}">
+              <view class="row-label">运势状态</view>
+              <view class="row-value">{{detailData.evolveTrend}}</view>
+            </view>
+          </view>
+        </view>
+
+        <!-- 分析建议 -->
+        <view class="info-section" wx:if="{{detailData.positive || detailData.negative || detailData.advice}}">
+          <view class="section-title">
+            <view class="section-icon">💡</view>
+            <view>分析建议</view>
+          </view>
+          <view class="advice-list">
+            <view class="advice-item positive" wx:if="{{detailData.positive}}">
+              <view class="advice-label">正向趋势</view>
+              <view class="advice-text">{{detailData.positive}}</view>
+            </view>
+            <view class="advice-item negative" wx:if="{{detailData.negative}}">
+              <view class="advice-label">潜在风险</view>
+              <view class="advice-text">{{detailData.negative}}</view>
+            </view>
+            <view class="advice-item" wx:if="{{detailData.advice}}">
+              <view class="advice-label">建议措施</view>
+              <view class="advice-text">{{detailData.advice}}</view>
+            </view>
+          </view>
+        </view>
+      </scroll-view>
+    </view>
+  </view>
+</view>
